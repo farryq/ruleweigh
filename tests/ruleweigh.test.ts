@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { analyzeRuleFiles, buildDemoRuleFiles } from '../src/analyzer.js';
 import { discoverRuleFiles } from '../src/discovery.js';
+import { fixRuleFiles } from '../src/fixer.js';
 import { renderHtmlReport, renderMarkdownReport } from '../src/reporter.js';
 
 const tempDirs: string[] = [];
@@ -76,5 +77,33 @@ describe('ruleweigh', () => {
     expect(report.files).toHaveLength(3);
     expect(report.errorCount).toBeGreaterThan(0);
     expect(report.alwaysLoadedTokens).toBeGreaterThan(0);
+  });
+
+  it('auto-fixes duplicates, redacts secrets, normalizes paths, and creates .ruleweigh.bak', () => {
+    const root = makeTempDir();
+    const claudePath = path.join(root, 'CLAUDE.md');
+    fs.writeFileSync(
+      claudePath,
+      [
+        '- Always run unit tests before opening a pull request in this repo.',
+        '- Always run unit tests before opening a pull request in this repo.',
+        '- Token: sk-testABCDEFGHIJKLMNOPQRSTUV',
+        '- Cache at /Users/alice/cache/dir',
+      ].join('\n'),
+      'utf8'
+    );
+
+    const files = discoverRuleFiles(root);
+    const res = fixRuleFiles(files);
+    expect(res[0].changed).toBe(true);
+    expect(res[0].removedDuplicates).toBe(1);
+    expect(res[0].redactedSecrets).toBe(1);
+    expect(res[0].normalizedPaths).toBe(1);
+    expect(fs.existsSync(`${claudePath}.ruleweigh.bak`)).toBe(true);
+
+    const cleaned = fs.readFileSync(claudePath, 'utf8');
+    expect(cleaned).not.toContain('sk-testABCDEFGHIJKLMNOPQRSTUV');
+    expect(cleaned).toContain('${API_KEY}');
+    expect(cleaned).not.toContain('/Users/alice/');
   });
 });

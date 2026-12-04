@@ -5,6 +5,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { analyzeRuleFiles, buildDemoRuleFiles } from './analyzer.js';
 import { discoverRuleFiles } from './discovery.js';
+import { fixRuleFiles } from './fixer.js';
 import { renderHtmlReport, renderMarkdownReport, renderTerminalReport } from './reporter.js';
 
 const program = new Command();
@@ -14,17 +15,46 @@ program
   .description(
     'Weigh & lint CLAUDE.md, AGENTS.md, .cursorrules, and SKILL.md — catch token bloat, broken refs, conflicts, and leaked secrets.'
   )
-  .version('0.1.0')
+  .version('0.2.0')
   .argument('[dir]', 'Workspace directory to scan', '.')
   .option('-f, --format <type>', 'Output format: table | json | markdown | html', 'table')
   .option('-o, --out <path>', 'Write report to file')
   .option('-b, --budget <tokens>', 'Fail with exit code 1 if always-loaded rule tokens exceed threshold')
   .option('--fail-on-error', 'Fail with exit code 1 if any error-level finding is detected', false)
+  .option('--fix', 'Auto-remove duplicate directives, redact secrets, and normalize local paths (backs up to .ruleweigh.bak)', false)
+  .option('--dry-run', 'Preview --fix changes without modifying files', false)
   .option('--demo', 'Run with realistic demo rule files showing bloat, conflicts & leaks', false)
   .action((dir: string, opts) => {
     try {
       const budget = opts.budget !== undefined ? Number.parseInt(String(opts.budget), 10) : undefined;
       const files = opts.demo ? buildDemoRuleFiles() : discoverRuleFiles(dir);
+
+      if (opts.fix && !opts.demo) {
+        const fixes = fixRuleFiles(files, { dryRun: Boolean(opts.dryRun) });
+        const changed = fixes.filter((r) => r.changed);
+        if (changed.length === 0) {
+          console.log(chalk.green('✓ No auto-fixable issues found.'));
+        } else {
+          const verb = opts.dryRun ? '[dry-run] Would fix' : '✓ Fixed';
+          for (const item of changed) {
+            console.log(
+              chalk.green(`${verb} ${item.relPath}`) +
+                chalk.gray(
+                  ` (deduped=${item.removedDuplicates}, secrets=${item.redactedSecrets}, paths=${item.normalizedPaths})`
+                )
+            );
+          }
+        }
+        if (!opts.dryRun) {
+          const refreshed = discoverRuleFiles(dir);
+          const report = analyzeRuleFiles(refreshed, dir, {
+            budget: Number.isFinite(budget) ? budget : undefined,
+          });
+          console.log(renderTerminalReport(report));
+          return;
+        }
+        return;
+      }
       const report = analyzeRuleFiles(files, dir, {
         budget: Number.isFinite(budget) ? budget : undefined,
         checkBrokenRefs: !opts.demo,

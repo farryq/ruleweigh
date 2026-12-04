@@ -1,0 +1,29 @@
+name: 'ruleweigh Context & Rules Audit'
+description: 'Weigh and lint CLAUDE.md, AGENTS.md, .cursorrules, and SKILL.md files in CI.'
+inputs:
+  dir:
+    description: 'Directory to scan'
+    required: false
+    default: '.'
+  budget:
+    description: 'Maximum always-loaded rule tokens allowed'
+    required: false
+    default: ''
+  fail-on-error:
+    description: 'Fail CI if any error-level finding (leaked secret or contradictory directive) is found'
+    required: false
+    default: 'true'
+runs:
+  using: 'composite'
+  steps:
+    - name: Run ruleweigh
+      shell: bash
+      run: |
+        ARGS="${{ inputs.dir }} --format markdown"
+        if [ -n "${{ inputs.budget }}" ]; then
+          ARGS="$ARGS --budget ${{ inputs.budget }}"
+        fi
+        if [ "${{ inputs.fail-on-error }}" = "true" ]; then
+          ARGS="$ARGS --fail-on-error"
+        fi
+        npx -y @farryq/ruleweigh $ARGS >> "$GITHUB_STEP_SUMMARY"
