@@ -1,6 +1,6 @@
 {
   "name": "@farryq/ruleweigh",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Weigh & lint CLAUDE.md, AGENTS.md, .cursorrules, and SKILL.md — catch token bloat, broken file refs, contradictory rules, and leaked secrets before every agent turn pays the tax.",
   "homepage": "https://github.com/farryq/ruleweigh#readme",
   "repository": {
