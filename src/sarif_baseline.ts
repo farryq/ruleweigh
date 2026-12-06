@@ -1,5 +1,20 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import type { RuleFinding, WeighRulesReport } from './types.js';
+
+export interface RuleweighConfig {
+  budget?: number;
+  failOnError?: boolean;
+  baseline?: string;
+}
+
+export function loadConfig(baseDir: string, explicitPath?: string): RuleweighConfig {
+  const candidate = explicitPath
+    ? path.resolve(explicitPath)
+    : path.join(path.resolve(baseDir), '.ruleweighrc.json');
+  if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) return {};
+  return JSON.parse(fs.readFileSync(candidate, 'utf8')) as RuleweighConfig;
+}
 
 export interface BaselineFile {
   version: 1;

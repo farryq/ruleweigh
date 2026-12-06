@@ -10,6 +10,7 @@ import { renderHtmlReport, renderMarkdownReport, renderTerminalReport } from './
 import {
   filterReportWithBaseline,
   loadBaseline,
+  loadConfig,
   renderSarifReport,
   saveBaseline,
 } from './sarif_baseline.js';
@@ -21,10 +22,11 @@ program
   .description(
     'Weigh & lint CLAUDE.md, AGENTS.md, .cursorrules, and SKILL.md — catch token bloat, broken refs, conflicts, and leaked secrets.'
   )
-  .version('0.3.0')
+  .version('0.4.0')
   .argument('[dir]', 'Workspace directory to scan', '.')
   .option('-f, --format <type>', 'Output format: table | json | markdown | html | sarif', 'table')
   .option('-o, --out <path>', 'Write report to file')
+  .option('--config <path>', 'Path to .ruleweighrc.json config file')
   .option('-b, --budget <tokens>', 'Fail with exit code 1 if always-loaded rule tokens exceed threshold')
   .option('--save-baseline <path>', 'Save current findings as baseline JSON')
   .option('--baseline <path>', 'Filter out findings present in baseline JSON')
@@ -34,7 +36,9 @@ program
   .option('--demo', 'Run with realistic demo rule files showing bloat, conflicts & leaks', false)
   .action((dir: string, opts) => {
     try {
-      const budget = opts.budget !== undefined ? Number.parseInt(String(opts.budget), 10) : undefined;
+      const cfg = opts.demo ? {} : loadConfig(dir, opts.config ? String(opts.config) : undefined);
+      const budget =
+        opts.budget !== undefined ? Number.parseInt(String(opts.budget), 10) : cfg.budget;
       const files = opts.demo ? buildDemoRuleFiles() : discoverRuleFiles(dir);
 
       if (opts.fix && !opts.demo) {
