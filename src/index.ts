@@ -1,4 +1,4 @@
-export { analyzeRuleFiles, buildDemoRuleFiles, countTokens } from './analyzer.js';
+export { analyzeRuleFiles, buildDemoRuleFiles, computeContextBudgetPct, CONTEXT_WINDOWS, countTokens } from './analyzer.js';
 export { discoverRuleFiles } from './discovery.js';
 export { fixRuleFiles, type FixFileResult } from './fixer.js';
 export { renderHtmlReport, renderMarkdownReport, renderTerminalReport } from './reporter.js';

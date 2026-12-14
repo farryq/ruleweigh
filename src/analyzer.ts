@@ -20,7 +20,20 @@ const CONTRADICTION_PAIRS: Array<{ label: string; a: RegExp; b: RegExp }> = [
   { label: 'Quote style conflict (single vs double quotes)', a: /\balways use single quotes\b/i, b: /\balways use double quotes\b/i },
   { label: 'Comment policy conflict (never vs always comment)', a: /\bnever (?:add|write) comments\b/i, b: /\balways (?:add|write) comments\b/i },
   { label: 'Mocking policy conflict (never mock vs always mock)', a: /\bnever mock\b/i, b: /\balways mock\b/i },
+  { label: 'Test runner conflict (always use vitest vs always use jest)', a: /\balways use vitest\b/i, b: /\balways use jest\b/i },
+  { label: 'Type safety conflict (never use any vs allow any)', a: /\bnever use any\b/i, b: /\b(?:allow|freely use) any\b/i },
 ];
+
+export const CONTEXT_WINDOWS: Record<string, number> = {
+  'claude-200k': 200_000,
+  'gpt5-400k': 400_000,
+  'gemini-1m': 1_000_000,
+};
+
+export function computeContextBudgetPct(tokens: number, windowTokens = 200_000): number {
+  if (windowTokens <= 0) return 0;
+  return Number(((tokens / windowTokens) * 100).toFixed(2));
+}
 
 export function countTokens(text: string): number {
   return encode(text).length;
