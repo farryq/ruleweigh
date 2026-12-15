@@ -5,7 +5,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 import { analyzeRuleFiles, buildDemoRuleFiles } from './analyzer.js';
 import { discoverRuleFiles } from './discovery.js';
-import { fixRuleFiles } from './fixer.js';
+import { compactRuleMarkdown, fixRuleFiles } from './fixer.js';
 import { renderHtmlReport, renderMarkdownReport, renderTerminalReport } from './reporter.js';
 import {
   filterReportWithBaseline,
@@ -22,7 +22,7 @@ program
   .description(
     'Weigh & lint CLAUDE.md, AGENTS.md, .cursorrules, and SKILL.md — catch token bloat, broken refs, conflicts, and leaked secrets.'
   )
-  .version('0.4.0')
+  .version('0.6.0')
   .argument('[dir]', 'Workspace directory to scan', '.')
   .option('-f, --format <type>', 'Output format: table | json | markdown | html | sarif', 'table')
   .option('-o, --out <path>', 'Write report to file')
@@ -32,7 +32,8 @@ program
   .option('--baseline <path>', 'Filter out findings present in baseline JSON')
   .option('--fail-on-error', 'Fail with exit code 1 if any error-level finding is detected', false)
   .option('--fix', 'Auto-remove duplicate directives, redact secrets, and normalize local paths (backs up to .ruleweigh.bak)', false)
-  .option('--dry-run', 'Preview --fix changes without modifying files', false)
+  .option('--compact', 'Strip HTML comments & excessive blank lines from rule files to reclaim prompt tokens', false)
+  .option('--dry-run', 'Preview --fix / --compact changes without modifying files', false)
   .option('--demo', 'Run with realistic demo rule files showing bloat, conflicts & leaks', false)
   .action((dir: string, opts) => {
     try {
@@ -40,6 +41,25 @@ program
       const budget =
         opts.budget !== undefined ? Number.parseInt(String(opts.budget), 10) : cfg.budget;
       const files = opts.demo ? buildDemoRuleFiles() : discoverRuleFiles(dir);
+
+      if (opts.compact && !opts.demo) {
+        let totalSaved = 0;
+        for (const f of files) {
+          const res = compactRuleMarkdown(f.content);
+          if (res.savedTokens > 0 || res.compacted !== f.content) {
+            totalSaved += res.savedTokens;
+            if (!opts.dryRun) {
+              fs.writeFileSync(f.absPath, res.compacted, 'utf8');
+            }
+            console.log(
+              chalk.green(`${opts.dryRun ? '[dry-run] Would compact' : '✓ Compacted'} ${f.relPath}`) +
+                chalk.gray(` (${res.beforeTokens} → ${res.afterTokens} tokens, saved ${res.savedTokens} / ${res.savedPct}%)`)
+            );
+          }
+        }
+        if (totalSaved === 0) console.log(chalk.green('✓ Rule files are already compact.'));
+        return;
+      }
 
       if (opts.fix && !opts.demo) {
         const fixes = fixRuleFiles(files, { dryRun: Boolean(opts.dryRun) });

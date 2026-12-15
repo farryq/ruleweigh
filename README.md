@@ -1,58 +1,61 @@
-# ⚖️ ruleweigh
+# @farryq/ruleweigh
 
-**Weigh & lint your `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.cursor/rules/*.mdc`, `.github/copilot-instructions.md`, and `SKILL.md` files — before every AI agent turn pays the hidden context tax.**
+[![npm version](https://img.shields.io/npm/v/@farryq/ruleweigh)](https://www.npmjs.com/package/@farryq/ruleweigh)
+[![CI](https://github.com/farryq/ruleweigh/actions/workflows/ci.yml/badge.svg)](https://github.com/farryq/ruleweigh/actions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-[![CI](https://github.com/farryq/ruleweigh/actions/workflows/ci.yml/badge.svg)](https://github.com/farryq/ruleweigh/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node >= 20](https://img.shields.io/badge/Node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+**Weigh, lint, fix & compact `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, and `SKILL.md` — catch hidden context-window bloat, contradictory rules, broken file refs, and leaked API keys.**
 
-> Sister CLI to [`mcpweigh`](https://github.com/mcpweigh/mcpweigh) (which audits MCP tool definitions) and [`slimharness`](https://github.com/farryq/slimharness) (stateless anti-snowball AI harness).
-
----
-
-## Why `ruleweigh`?
-
-Every always-loaded `CLAUDE.md`, `AGENTS.md`, or `.cursorrules` file gets injected into **every single turn** of your AI coding agent. Over months of team edits, rule files silently accumulate:
-
-1. **Token Bloat**: 5,000+ always-loaded tokens quietly burning context and dollars on every turn.
-2. **Broken File References**: Stale instructions pointing at renamed or deleted `src/...` files.
-3. **Contradictory Directives**: `CLAUDE.md` says *"Always use pnpm"* while `.cursorrules` says *"Always use npm"*.
-4. **Duplicate Instructions**: Copy-pasted bullets duplicated across multiple client rule files.
-5. **Accidental Leaks**: Hardcoded API keys (`sk-...`, `ghp_...`, `AKIA...`) or personal `/Users/<name>/` paths committed into shared repo rules.
-
-`ruleweigh` catches all 5 deterministically in **< 1 second**, 100% locally with zero network calls.
-
----
-
-## Quick Start
+## Real-World Workflows
 
 ```bash
-# Preview immediately with built-in demo rules (no config needed)
-npx @farryq/ruleweigh --demo
-
-# Audit the current repository
+# 1. Audit all AI instruction files in your repo
 npx @farryq/ruleweigh .
 
-# Enforce a strict CI gate on pull requests
-npx @farryq/ruleweigh . --budget 4000 --fail-on-error --format markdown
+# 2. Preview auto-fixes (dedupe repeated rules, redact leaked keys, normalize local paths)
+npx @farryq/ruleweigh . --fix --dry-run
 
-# Export a standalone dark-mode HTML report
-npx @farryq/ruleweigh . --format html --out ruleweigh-report.html
+# 3. Compact bloated rule Markdown (strip HTML comments & extra blank lines) and see tokens saved
+npx @farryq/ruleweigh . --compact --dry-run
+npx @farryq/ruleweigh . --compact
+
+# 4. Gate always-loaded instruction tokens in CI (fail if > 4,000 tokens)
+npx @farryq/ruleweigh . --budget 4000 --fail-on-error --format sarif -o ruleweigh.sarif
 ```
 
----
+## Real Terminal Output (`--demo`)
 
-## Supported Files (Auto-Discovered)
+```text
+  ruleweigh — AI Agent Rules & Skills Context Audit
 
-- **Claude Code**: `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`
-- **Codex / OpenAI Agents**: `AGENTS.md`
-- **Cursor**: `.cursorrules`, `.cursor/rules/*.mdc` (respects `alwaysApply: true`)
-- **GitHub Copilot**: `.github/copilot-instructions.md`
-- **Windsurf / Cline**: `.windsurfrules`, `.clinerules`
-- **Agent Skills**: `SKILL.md` and nested `**/SKILL.md` (counted as on-demand)
+┌─────────────────────────┬─────────────┬───────────┬────────┬────────┬────────┐
+│ File                    │ Client      │ Loaded    │ Tokens │ % 200k │ Issues │
+├─────────────────────────┼─────────────┼───────────┼────────┼────────┼────────┤
+│ CLAUDE.md               │ claude-code │ always    │ 60     │ 0.03%  │ 2      │
+├─────────────────────────┼─────────────┼───────────┼────────┼────────┼────────┤
+│ .cursorrules            │ cursor      │ always    │ 29     │ 0.01%  │ 1      │
+├─────────────────────────┼─────────────┼───────────┼────────┼────────┼────────┤
+│ skills/release/SKILL.md │ skill       │ on-demand │ 16     │ 0.01%  │ 0      │
+└─────────────────────────┴─────────────┴───────────┴────────┴────────┴────────┘
 
----
+  Always-loaded context: 89 tokens (0.04% of 200k) · Est. $0.27 / 1k uncached turns
+  Findings: 2 error(s) · 2 warning(s)
 
-## License
+  [ERROR] (leaked-secret) CLAUDE.md:4 — Possible hardcoded OpenAI/Anthropic-style API key detected in rule file.
+  [WARN]  (local-machine-path) CLAUDE.md:5 — Hardcoded personal filesystem path detected; use repo-relative paths instead.
+  [WARN]  (duplicate-directive) .cursorrules:3 — Duplicate directive already declared in CLAUDE.md:2.
+  [ERROR] (contradictory-directive) CLAUDE.md <-> .cursorrules — Package manager conflict (pnpm vs npm/yarn) detected.
+```
 
-[MIT](LICENSE) © 2026 ruleweigh contributors
+## Programmatic API
+
+```ts
+import { compactRuleMarkdown, computeContextBudgetPct } from "@farryq/ruleweigh";
+
+const { compacted, savedTokens, savedPct } = compactRuleMarkdown(rawClaudeMd);
+```
+
+## Related Tools
+
+- **Weigh MCP Server Context Overhead**: [`@farryq/mcpweigh`](https://github.com/mcpweigh/mcpweigh)
+- **Audit Full Repo Security in 1 Command**: [`@farryq/repoguard`](https://github.com/farryq/repoguard)

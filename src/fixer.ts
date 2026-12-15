@@ -1,5 +1,29 @@
 import fs from 'node:fs';
+import { countTokens } from './analyzer.js';
 import type { DiscoveredRuleFile } from './types.js';
+
+export interface CompactResult {
+  compacted: string;
+  beforeTokens: number;
+  afterTokens: number;
+  savedTokens: number;
+  savedPct: number;
+}
+
+export function compactRuleMarkdown(content: string): CompactResult {
+  const beforeTokens = countTokens(content);
+  const compacted = content
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim() + '\n';
+  const afterTokens = countTokens(compacted);
+  const savedTokens = Math.max(0, beforeTokens - afterTokens);
+  const savedPct = beforeTokens > 0 ? Number(((savedTokens / beforeTokens) * 100).toFixed(1)) : 0;
+  return { compacted, beforeTokens, afterTokens, savedTokens, savedPct };
+}
 
 export interface FixFileResult {
   relPath: string;
